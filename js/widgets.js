@@ -22,7 +22,7 @@
     bar.className = 'code-bar';
     const lang = document.createElement('span');
     lang.className = 'code-lang';
-    lang.textContent = block.caption || 'Luau';
+    lang.textContent = block.caption || (block.engine === 'roblox' ? 'Roblox Studio only (not runnable here)' : 'Luau');
     bar.appendChild(lang);
 
     const pre = document.createElement('pre');
