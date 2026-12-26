@@ -1,0 +1,6 @@
+# Local scratch files
+_scratch/
+
+# Editor / app internals
+.freebuff/
+*.log
