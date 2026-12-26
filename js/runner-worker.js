@@ -36,7 +36,7 @@ self.onmessage = async (event) => {
       const results = [];
       for (const test of msg.tests || []) {
         const code = String(msg.code || '') + '\n' + String(test.code || '');
-        results.push(await runOne(code, msg.inputs));
+        results.push(await runOne(code, test.inputs || []));
       }
       self.postMessage({ id, results });
     } else {

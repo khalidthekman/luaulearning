@@ -84,10 +84,12 @@
   }
 
   // Runs the user's code followed by each test's code.
-  // Each test: { name, code, expect, hidden }. Resolves to an array of results.
+  // Each test: { name, code, expect, hidden, inputs }. Resolves to an array of results.
   function check(code, tests, inputs) {
     const list = tests || [];
-    const payload = list.map(function (t) { return { code: t.code || '' }; });
+    const payload = list.map(function (t) {
+      return { code: t.code || '', inputs: Array.isArray(t.inputs) ? t.inputs : (inputs || []) };
+    });
     return request(
       { type: 'tests', code: String(code || ''), tests: payload, inputs: inputs || [] },
       TESTS_TIMEOUT_MS,

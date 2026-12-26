@@ -6,6 +6,7 @@
   const course = window.LuauCourse || { parts: [] };
   const ordered = [];
   const byId = new Map();
+  let scrollTarget = null;
 
   course.parts.forEach(function (part) {
     part.lessons.forEach(function (lesson, lessonIdx) {
@@ -104,6 +105,14 @@
     html += '</section></div>';
 
     app.innerHTML = html;
+    if (scrollTarget === 'curriculum') {
+      scrollTarget = null;
+      const el = document.getElementById('curriculum');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
     window.scrollTo(0, 0);
   }
 
@@ -311,6 +320,39 @@
     }
     renderMissing();
   }
+
+  /* ---------- Top navigation ---------- */
+
+  function handleNavClick(e) {
+    const link = e.currentTarget;
+    const kind = link.getAttribute('data-nav');
+    const current = window.location.hash || '#/';
+    if (kind === 'home') {
+      e.preventDefault();
+      scrollTarget = null;
+      if (current === '#/') renderHome();
+      else window.location.hash = '#/';
+    } else if (kind === 'curriculum') {
+      e.preventDefault();
+      if (current === '#/') {
+        const el = document.getElementById('curriculum');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        scrollTarget = 'curriculum';
+        window.location.hash = '#/';
+      }
+    } else if (kind === 'start') {
+      e.preventDefault();
+      if (ordered.length === 0) return;
+      const target = '#/lesson/' + ordered[0].lesson.id;
+      if (current === target) renderLesson(ordered[0].lesson.id);
+      else window.location.hash = target;
+    }
+  }
+
+  document.querySelectorAll('[data-nav]').forEach(function (link) {
+    link.addEventListener('click', handleNavClick);
+  });
 
   window.addEventListener('hashchange', route);
 

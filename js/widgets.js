@@ -84,6 +84,22 @@
     prompt.className = 'ex-prompt';
     prompt.innerHTML = paragraphsHtml(ex.prompt || '');
 
+    let inputsArea = null;
+    const inputsWrap = document.createElement('div');
+    inputsWrap.className = 'ex-inputs';
+    if (Array.isArray(ex.inputs)) {
+      const inputsLabel = document.createElement('label');
+      inputsLabel.textContent = 'Simulated inputs (one value per line)';
+      inputsArea = document.createElement('textarea');
+      inputsArea.rows = 2;
+      inputsArea.spellcheck = false;
+      inputsArea.autocapitalize = 'off';
+      inputsArea.autocomplete = 'off';
+      inputsArea.value = ex.inputs.join('\n');
+      inputsLabel.appendChild(inputsArea);
+      inputsWrap.appendChild(inputsLabel);
+    }
+
     const editor = document.createElement('textarea');
     editor.className = 'editor';
     editor.spellcheck = false;
@@ -115,7 +131,7 @@
     results.className = 'test-results';
     results.hidden = true;
 
-    root.append(head, prompt, editor, actions, extra, consoleWrap, results);
+    root.append(head, prompt, inputsWrap, editor, actions, extra, consoleWrap, results);
     parent.appendChild(root);
 
     const status = actions.querySelector('[data-role="status"]');
@@ -124,7 +140,14 @@
     const resetBtn = actions.querySelector('[data-act="reset"]');
     const hintBtn = actions.querySelector('[data-act="hint"]');
     const solutionBtn = actions.querySelector('[data-act="solution"]');
-    const inputs = ex.inputs || [];
+
+    function currentInputs() {
+      if (!inputsArea) return [];
+      return inputsArea.value
+        .split('\n')
+        .map(function (s) { return s.trim(); })
+        .filter(function (s) { return s.length > 0; });
+    }
 
     let hintBox = null;
     let solutionBox = null;
@@ -178,7 +201,7 @@
       consolePre.textContent = 'Running…';
       let finalStatus = '';
       try {
-        const res = await window.LuauRunner.run(editor.value, inputs);
+        const res = await window.LuauRunner.run(editor.value, currentInputs());
         showRunResult(consoleWrap, consolePre, res);
         finalStatus = res.error ? 'Finished with an error.' : 'Finished.';
       } catch (err) {
@@ -222,7 +245,7 @@
       setBusy(true, 'Checking…');
       let finalStatus = '';
       try {
-        const testResults = await window.LuauRunner.check(editor.value, ex.tests || [], inputs);
+        const testResults = await window.LuauRunner.check(editor.value, ex.tests || [], currentInputs());
         renderResults(testResults);
         const allPassed = testResults.length > 0 && testResults.every(function (r) { return r.pass; });
         finalStatus = allPassed ? 'All tests passed.' : 'Some tests failed.';
