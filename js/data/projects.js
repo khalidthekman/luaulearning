@@ -3,6 +3,7 @@ LuauCourse.parts.push({
   id: 'p1',
   kind: 'project',
   number: 1,
+  after: 'm2',
   title: 'Number Guessing Game',
   summary: 'Build a small console game: compare guesses with a secret number, answer with higher, lower, or correct, and count the attempts. Tests functions, conditions, and loops.',
   lessons: [

@@ -8,7 +8,27 @@
   const byId = new Map();
   let scrollTarget = null;
 
-  course.parts.forEach(function (part) {
+  /* Course order: modules in data order, each project right after the module it tests. */
+  function partsInOrder() {
+    const modules = course.parts.filter(function (p) { return p.kind !== 'project'; });
+    const projects = course.parts.filter(function (p) { return p.kind === 'project'; });
+    const result = [];
+    modules.forEach(function (mod) {
+      result.push(mod);
+      projects.forEach(function (proj) {
+        if (proj.after === mod.id) result.push(proj);
+      });
+    });
+    projects.forEach(function (proj) {
+      const placed = modules.some(function (mod) { return mod.id === proj.after; });
+      if (!placed) result.push(proj);
+    });
+    return result;
+  }
+
+  const orderedParts = partsInOrder();
+
+  orderedParts.forEach(function (part) {
     part.lessons.forEach(function (lesson, lessonIdx) {
       const entry = { lesson: lesson, part: part, lessonIdx: lessonIdx };
       ordered.push(entry);
@@ -18,6 +38,20 @@
 
   function partKicker(part) {
     return (part.kind === 'project' ? 'Project ' : 'Module ') + part.number;
+  }
+
+  function moduleParts() {
+    return orderedParts.filter(function (p) { return p.kind !== 'project'; });
+  }
+
+  function projectParts() {
+    return orderedParts.filter(function (p) { return p.kind === 'project'; });
+  }
+
+  function projectAfterLabel(part) {
+    if (!part.after) return '';
+    const mod = course.parts.find(function (p) { return p.id === part.after; });
+    return mod ? ('after Module ' + mod.number) : '';
   }
 
   function typeLabel(type) {
@@ -100,9 +134,30 @@
     html += '<div class="how-card"><h3>Projects, not dream games</h3><p>Four small projects test what you learned. Each one is short enough to finish and focused on programming.</p></div>';
     html += '</section>';
 
-    html += '<section class="curriculum" id="curriculum"><h2>Curriculum</h2><p class="section-sub">Work through the modules in order. Each module ends with a review, and each project tests the skills from the modules before it.</p>';
-    course.parts.forEach(function (part) { html += partCardHtml(part); });
-    html += '</section></div>';
+    html += '<section class="curriculum" id="curriculum"><h2>Curriculum</h2><p class="section-sub">Work through the modules in order. Each module ends with a review. Every project appears in the course outline right after the module it tests.</p>';
+    moduleParts().forEach(function (part) { html += partCardHtml(part); });
+    html += '</section>';
+
+    const projects = projectParts();
+    if (projects.length > 0) {
+      html += '<section class="projects-block" id="projects" aria-labelledby="projects-title">';
+      html += '<h2 id="projects-title">Projects</h2>';
+      html += '<p class="section-sub">Small games that test your programming skills. Each one comes right after the module it tests.</p>';
+      html += '<ol class="hp-list">';
+      projects.forEach(function (part) {
+        const lesson = part.lessons[0];
+        const doneProject = Progress.isDone(lesson.id);
+        const after = projectAfterLabel(part);
+        html += '<li><a href="#/lesson/' + lesson.id + '" class="' + (doneProject ? 'is-done' : '') + '">'
+          + '<span class="chk' + (doneProject ? ' is-done' : '') + '" aria-hidden="true">✓</span>'
+          + '<span class="hp-num">' + part.number + '</span>'
+          + '<span class="hp-title">' + escapeHtml(part.title) + '</span>'
+          + (after ? '<span class="hp-after">' + after + '</span>' : '')
+          + '</a></li>';
+      });
+      html += '</ol></section>';
+    }
+    html += '</div>';
 
     app.innerHTML = html;
     if (scrollTarget === 'curriculum') {
@@ -120,10 +175,21 @@
 
   function sidebarHtml(currentId) {
     let html = '<div class="sidebar-head"><strong>Course outline</strong><span>' + Progress.count(allLessonIds()) + ' / ' + ordered.length + ' done</span></div>';
-    course.parts.forEach(function (part) {
+    orderedParts.forEach(function (part) {
       const isProject = part.kind === 'project';
+      if (isProject) {
+        const lesson = part.lessons[0];
+        const doneProject = Progress.isDone(lesson.id);
+        const current = lesson.id === currentId;
+        html += '<div class="side-part is-project">';
+        html += '<div class="side-part-head"><span class="side-kicker">Project ' + part.number + '</span><span class="side-count">' + projectAfterLabel(part) + '</span></div>';
+        html += '<ul class="side-list"><li><a href="#/lesson/' + lesson.id + '" class="' + (current ? 'is-current' : '') + '"' + (current ? ' aria-current="page"' : '') + '>'
+          + '<span class="chk' + (doneProject ? ' is-done' : '') + '" aria-hidden="true">✓</span>'
+          + '<span>' + escapeHtml(part.title) + '</span></a></li></ul></div>';
+        return;
+      }
       const done = Progress.count(lessonIds(part));
-      html += '<div class="side-part' + (isProject ? ' is-project' : '') + '">';
+      html += '<div class="side-part">';
       html += '<div class="side-part-head"><span class="side-kicker">' + partKicker(part) + '</span>';
       html += isProject
         ? '<span class="side-count">' + (done ? 'done' : '') + '</span>'
@@ -239,10 +305,10 @@
     header.className = 'lesson-head';
     header.innerHTML = ''
       + '<div class="lesson-topbar"><button type="button" class="btn btn-small sidebar-toggle" data-act="toggle-sidebar" aria-label="Open course outline">☰ Lessons</button></div>'
-      + '<nav class="crumbs" aria-label="Breadcrumb"><a href="#/">Curriculum</a><span aria-hidden="true">/</span><span>' + partKicker(part) + ': ' + escapeHtml(part.title) + '</span></nav>'
+      + '<nav class="crumbs" aria-label="Breadcrumb"><a href="#/">Curriculum</a><span aria-hidden="true">/</span><span>' + (part.kind === 'project' ? partKicker(part) : (partKicker(part) + ': ' + escapeHtml(part.title))) + '</span></nav>'
       + '<h1 class="lesson-title">' + escapeHtml(lesson.title) + '</h1>'
       + '<div class="lesson-meta"><span class="pill pill-' + lesson.type + '">' + escapeHtml(typeLabel(lesson.type)) + '</span>'
-      + '<span>' + (part.kind === 'project' ? partKicker(part) : ('Lesson ' + (entry.lessonIdx + 1) + ' of ' + part.lessons.length)) + '</span></div>';
+      + '<span>' + (part.kind === 'project' ? (partKicker(part) + (projectAfterLabel(part) ? ' · ' + projectAfterLabel(part) : '')) : ('Lesson ' + (entry.lessonIdx + 1) + ' of ' + part.lessons.length)) + '</span></div>';
     article.appendChild(header);
 
     const content = document.createElement('div');
